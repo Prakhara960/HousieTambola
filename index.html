@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tambola Elite V34 - Official</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #00E5FF; --accent: #7000FF; --bg: #0a0a0f; --glass: rgba(255, 255, 255, 0.08); }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+        body { font-family: 'Outfit', sans-serif; background: var(--bg); color: #fff; height: 100vh; overflow: hidden; position: fixed; width: 100%; }
+        
+        .app-container { height: 100vh; display: flex; flex-direction: column; padding: 8px; max-width: 500px; margin: auto; }
+
+        /* Setup View */
+        #setup-view { display: flex; flex-direction: column; justify-content: center; height: 100%; padding: 20px; text-align: center; }
+        .logo { font-size: 45px; font-weight: 900; color: var(--primary); margin-bottom: 5px; letter-spacing: -1px; }
+
+        /* Caller & Activity */
+        .caller-panel { background: var(--glass); border-radius: 12px; padding: 12px; border: 1px solid var(--primary); display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+        .num-big { font-size: 55px; font-weight: 900; color: #fff; text-shadow: 0 0 15px var(--primary); line-height: 1; }
+        
+        .host-log { background: rgba(0,0,0,0.5); font-size: 10px; padding: 8px; border-radius: 8px; height: 45px; overflow-y: auto; color: #00FF88; margin-bottom: 6px; border: 1px solid #222; font-family: monospace; }
+
+        /* Dividends Grid (Fix No Scroll) */
+        .div-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 6px; }
+        .div-card { background: var(--glass); padding: 6px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); text-align: center; min-height: 50px; display: flex; flex-direction: column; justify-content: center; position: relative; }
+        .div-card b { font-size: 9px; line-height: 1; margin-bottom: 2px; }
+        .div-card span { font-size: 9px; color: var(--primary); font-weight: 800; }
+        .claim-btn { background: var(--accent); color: white; border: none; padding: 4px; border-radius: 4px; font-size: 8px; font-weight: 900; margin-top: 3px; cursor: pointer; }
+        .win-tag { font-size: 8px; color: #00FF88; font-weight: 900; margin-top: 2px; }
+
+        /* Ticket Box */
+        .ticket-box { background: rgba(255,255,255,0.02); border-radius: 12px; padding: 10px; border: 1px solid rgba(255,255,255,0.1); flex-grow: 1; display: flex; align-items: center; justify-content: center; }
+        .grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; width: 100%; }
+        .cell { aspect-ratio: 1/1; background: #161625; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 900; border: 1px solid #333; transition: 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .cell.marked { background: var(--primary) !important; color: #000; border: none; box-shadow: 0 0 12px var(--primary); transform: scale(1.05); }
+        .cell.empty { background: transparent; border: none; }
+
+        /* Controls */
+        .bottom-bar { padding: 12px 0; display: flex; gap: 8px; flex-shrink: 0; }
+        .btn { border: none; border-radius: 12px; font-weight: 900; cursor: pointer; height: 50px; font-family: 'Outfit'; }
+        .btn-draw { flex: 2; background: var(--primary); color: #000; font-size: 16px; box-shadow: 0 4px 15px rgba(0, 229, 255, 0.3); }
+        .btn-share { flex: 1; background: #25D366; color: #fff; font-size: 12px; }
+
+        .inp { background: var(--glass); border: 1px solid var(--accent); color: #fff; padding: 16px; border-radius: 12px; width: 100%; text-align: center; margin-bottom: 10px; font-size: 16px; outline: none; }
+        .hidden { display: none !important; }
+        .p-bar { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; margin-bottom: 5px; }
+        .p-chip { background: var(--accent); padding: 3px 10px; border-radius: 20px; font-size: 9px; white-space: nowrap; font-weight: 700; border: 1px solid rgba(255,255,255,0.1); }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div id="setup-view">
+        <div class="logo">TAMBOLA</div>
+        <p style="color:#555; margin-bottom:30px; font-weight:700;">ELITE EDITION V34</p>
+        <input type="text" id="p-name" class="inp" placeholder="ENTER YOUR NAME">
+        <button class="btn btn-draw" style="width:100%" onclick="init(true)">HOST GAME</button>
+        <div style="margin:15px; color:#333; font-weight:900;">OR</div>
+        <input type="text" id="r-id" class="inp" placeholder="ROOM ID">
+        <button class="btn btn-draw" style="width:100%; background:var(--accent); color:white" onclick="init(false)">JOIN GAME</button>
+    </div>
+
+    <div id="game-view" class="hidden" style="display: flex; flex-direction: column; height: 100%;">
+        <div class="p-bar" id="p-chips"></div>
+        <div id="host-log-box" class="host-log hidden">System: Ready</div>
+        
+        <div class="caller-panel">
+            <div class="num-big" id="cur-num">--</div>
+            <div id="hist-box" style="display:grid; grid-template-columns: repeat(2, 1fr); gap:4px;"></div>
+        </div>
+
+        <div class="div-grid" id="prize-list"></div>
+
+        <div class="ticket-box">
+            <div class="grid" id="ticket-grid"></div>
+        </div>
+
+        <div id="host-controls" class="bottom-bar hidden">
+            <button class="btn btn-draw" onclick="draw()">DRAW NUMBER</button>
+            <button class="btn btn-share" onclick="share()">SHARE</button>
+        </div>
+        
+        <div id="player-status" class="bottom-bar" style="justify-content:center; color:#444; font-size:10px; font-weight:900; text-align:center;">
+            Waiting for Host to call numbers...
+        </div>
+    </div>
+</div>
+
+<script>
+    let peer, conn, isHost, myTicket = [], called = [], players = {}, lastV = null;
+    const dividends = [
+        {id:"early5", name:"Early 5", amt:20}, {id:"top", name:"Top Line", amt:15, row:0},
+        {id:"mid", name:"Middle Line", amt:15, row:1}, {id:"bot", name:"Bottom Line", amt:15, row:2},
+        {id:"corner", name:"Corners", amt:15}, {id:"midnum", name:"Middle Num", amt:10},
+        {id:"breakfast", name:"Breakfast", amt:20, cols:[0,1,2]}, {id:"lunch", name:"Lunch", amt:20, cols:[3,4,5]},
+        {id:"dinner", name:"Dinner", amt:20, cols:[6,7,8]}, {id:"fh1", name:"House 1", amt:70, isFH:true},
+        {id:"fh2", name:"House 2", amt:50, isFH:true}, {id:"fh3", name:"House 3", amt:30, isFH:true}
+    ];
+
+    function log(msg) {
+        if(!isHost) return;
+        const box = document.getElementById('host-log-box');
+        box.innerHTML = `> ${msg}<br>${box.innerHTML}`;
+    }
+
+    function init(hostMode) {
+        const name = document.getElementById('p-name').value.trim();
+        if(!name) return alert("Please enter your name");
+        isHost = hostMode;
+        peer = new Peer();
+        
+        peer.on('open', id => {
+            document.getElementById('setup-view').classList.add('hidden');
+            document.getElementById('game-view').classList.remove('hidden');
+            buildTicket();
+
+            if(isHost) {
+                players[id] = name;
+                document.getElementById('host-controls').classList.remove('hidden');
+                document.getElementById('player-status').classList.add('hidden');
+                document.getElementById('host-log-box').classList.remove('hidden');
+                log("Room ID: " + id);
+                peer.on('connection', c => {
+                    c.on('open', () => {
+                        c.on('data', d => {
+                            if(d.type === 'JOIN') { players[c.peer] = d.name; log(d.name + " joined!"); sync(); }
+                            if(d.type === 'CLAIM') { log(d.name + " claimed " + dividends[d.idx].name); validateClaim(d); }
+                        });
+                    });
+                });
+                setInterval(sync, 1000);
+            } else { connect(name); }
+        });
+    }
+
+    function connect(name) {
+        const rid = document.getElementById('r-id').value.trim();
+        conn = peer.connect(rid);
+        conn.on('open', () => {
+            conn.send({type:'JOIN', name: name});
+            document.getElementById('player-status').innerText = "CONNECTED - WAIT FOR HOST";
+        });
+        conn.on('data', d => {
+            if(d.type === 'SYNC') {
+                called = d.called; Object.assign(dividends, d.dividends); players = d.players;
+                refreshUI(d.called[d.called.length-1]);
+            }
+        });
+    }
+
+    function sync() {
+        if(!isHost) return;
+        const state = { type:'SYNC', called, dividends, players, host: document.getElementById('p-name').value };
+        Object.keys(peer.connections).forEach(id => {
+            peer.connections[id].forEach(c => { if(c.open) c.send(state); });
+        });
+        refreshUI(called[called.length-1]);
+    }
+
+    function refreshUI(last) {
+        document.getElementById('cur-num').innerText = last || '--';
+        document.getElementById('p-chips').innerHTML = Object.values(players).map(p => `<div class="p-chip">👤 ${p}</div>`).join('');
+        document.getElementById('hist-box').innerHTML = called.slice(-4).reverse().map((n,i) => `<div style="background:#161625; padding:4px; border-radius:4px; font-size:10px; border:1px solid ${i===0?'#00E5FF':'#333'}; text-align:center;">${n}</div>`).join('');
+        
+        document.getElementById('prize-list').innerHTML = dividends.map((d, i) => `
+            <div class="div-card">
+                <b>${d.name}</b><span>₹${d.amt}</span>
+                ${d.win ? `<div class="win-tag">🏆 ${d.win}</div>` : `<button class="claim-btn" onclick="sendClaim(${i})">CLAIM</button>`}
+            </div>`).join('');
+
+        if(last && last !== lastV) {
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(new SpeechSynthesisUtterance(last));
+            lastV = last;
+        }
+    }
+
+    function buildTicket() {
+        const grid = Array.from({length:3},()=>Array(9).fill(0));
+        const pools = Array.from({length:9},(_,i)=>Array.from({length:10},(_,j)=>i*10+j+(i===0?1:0)).filter(n=>n<=90).sort(()=>Math.random()-0.5));
+        for(let r=0; r<3; r++) {
+            let cols = [0,1,2,3,4,5,6,7,8].sort(()=>Math.random()-0.5).slice(0,5);
+            cols.forEach(c => grid[r][c] = pools[c].pop());
+        }
+        myTicket = grid;
+        document.getElementById('ticket-grid').innerHTML = grid.flat().map(n => n?`<div class="cell" id="cell-${n}" onclick="toggleCell(${n})">${n}</div>`:`<div class="cell empty"></div>`).join('');
+    }
+
+    function toggleCell(n) {
+        if(called.includes(n)) {
+            document.getElementById(`cell-${n}`).classList.toggle('marked');
+        } else {
+            if(navigator.vibrate) navigator.vibrate(50);
+        }
+    }
+
+    function draw() { if(isHost && called.length < 90) { let n; do { n=Math.floor(Math.random()*90)+1; } while(called.includes(n)); called.push(n); sync(); } }
+    
+    function share() {
+        const link = `${window.location.origin}${window.location.pathname}?room=${peer.id}`;
+        window.open(`https://wa.me/?text=Join My Tambola Room: ${encodeURIComponent(link)}`);
+    }
+
+    function sendClaim(idx) {
+        const payload = { type:'CLAIM', idx, name: document.getElementById('p-name').value, ticket: myTicket };
+        if(isHost) validateClaim(payload); else if(conn) conn.send(payload);
+    }
+
+    function validateClaim(d) {
+        const p = dividends[d.idx]; if(p.win) return;
+        const flatTicket = d.ticket.flat().filter(n => n > 0);
+        let target = [];
+
+        if(p.id === "early5" || p.isFH) target = flatTicket;
+        else if(p.row !== undefined) target = d.ticket[p.row].filter(n => n > 0);
+        else if(p.id === "corner") target = [d.ticket[0][0], d.ticket[0][8], d.ticket[2][0], d.ticket[2][8]].filter(n => n > 0);
+        else if(p.id === "midnum") target = [d.ticket[1][4]].filter(n => n > 0);
+        else if(p.cols) target = d.ticket.map(r => p.cols.map(c => r[c])).flat().filter(n => n > 0);
+
+        const count = target.filter(n => called.includes(n)).length;
+        let success = (p.id === "early5") ? count >= 5 : (count === target.length && target.length > 0);
+
+        if(success) {
+            dividends[d.idx].win = d.name; sync();
+            confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+            log("SUCCESS: " + d.name + " won " + p.name);
+        } else {
+            alert("Claim Rejected!");
+            log("REJECTED: " + d.name + " for " + p.name);
+        }
+    }
+
+    window.onload = () => {
+        const r = new URLSearchParams(window.location.search).get('room');
+        if(r) document.getElementById('r-id').value = r;
+    };
+</script>
+</body>
+</html>
